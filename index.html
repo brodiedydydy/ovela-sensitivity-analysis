@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ovela Collective — Sensitivity Analysis</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', -apple-system, sans-serif; background: #fafafa; color: #1a1a1a; line-height: 1.5; }
+  .container { max-width: 1200px; margin: 0 auto; padding: 24px 20px 60px; }
+  header { text-align: center; padding: 32px 0 8px; }
+  header h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: .02em; color: #111; }
+  header p { font-size: .85rem; color: #888; margin-top: 4px; }
+  .profit-banner { text-align: center; margin: 20px 0 28px; padding: 18px 24px; border-radius: 12px; font-size: 1.1rem; font-weight: 600; transition: background .2s, color .2s; }
+  .profit-banner.positive { background: #e8f5e9; color: #2e7d32; }
+  .profit-banner.negative { background: #ffebee; color: #c62828; }
+  .profit-banner .big { font-size: 1.9rem; display: block; margin-top: 4px; }
+  section { background: #fff; border-radius: 14px; padding: 28px 28px 24px; margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  section h2 { font-size: 1.05rem; font-weight: 600; margin-bottom: 18px; color: #333; border-bottom: 2px solid #f0f0f0; padding-bottom: 10px; }
+  .slider-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px 28px; }
+  .slider-group label { display: flex; justify-content: space-between; font-size: .82rem; font-weight: 500; color: #555; margin-bottom: 6px; }
+  .slider-group label span { font-weight: 600; color: #111; }
+  .slider-group input[type=range] { width: 100%; accent-color: #333; height: 6px; -webkit-appearance: none; appearance: none; background: #e0e0e0; border-radius: 3px; outline: none; }
+  .slider-group input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #333; cursor: pointer; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+  .btn { padding: 9px 20px; border: 1.5px solid #d0d0d0; border-radius: 8px; background: #fff; font-family: inherit; font-size: .82rem; font-weight: 500; cursor: pointer; transition: all .15s; }
+  .btn:hover { background: #f5f5f5; border-color: #aaa; }
+  .btn.active { background: #111; color: #fff; border-color: #111; }
+  .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+  .metric-card { background: #f8f8f8; border-radius: 10px; padding: 16px 18px; }
+  .metric-card .label { font-size: .75rem; font-weight: 500; color: #888; text-transform: uppercase; letter-spacing: .04em; }
+  .metric-card .value { font-size: 1.35rem; font-weight: 700; margin-top: 4px; color: #111; }
+  .metric-card .sub { font-size: .75rem; color: #999; margin-top: 2px; }
+  .breakdown-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-top: 14px; }
+  .breakdown-item { display: flex; justify-content: space-between; font-size: .82rem; padding: 6px 0; border-bottom: 1px solid #f0f0f0; }
+  .breakdown-item .name { color: #666; }
+  .breakdown-item .val { font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+  th, td { padding: 10px 12px; text-align: center; }
+  th { background: #f5f5f5; font-weight: 600; font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; color: #666; }
+  td { border-bottom: 1px solid #f0f0f0; font-weight: 500; }
+  .cell-green { background: #e8f5e9; color: #2e7d32; }
+  .cell-yellow { background: #fff8e1; color: #f57f17; }
+  .cell-red { background: #ffebee; color: #c62828; }
+  .chart-wrap { max-width: 380px; margin: 0 auto; }
+  .table-scroll { overflow-x: auto; }
+  .growth-slider { max-width: 320px; margin-bottom: 18px; }
+  @media (max-width: 600px) {
+    .container { padding: 16px 12px 40px; }
+    section { padding: 20px 16px 18px; }
+    .dashboard-grid { grid-template-columns: 1fr 1fr; }
+    .metric-card .value { font-size: 1.1rem; }
+    .chart-wrap { max-width: 280px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>OVELA COLLECTIVE</h1>
+    <p>Amazon FBA Sensitivity Analysis &mdash; Memory Foam Bath Mat (Amazon.ca)</p>
+  </header>
+
+  <div class="profit-banner positive" id="profitBanner">
+    Monthly Net Profit
+    <span class="big" id="bannerProfit">$0.00</span>
+  </div>
+
+  <!-- SCENARIO BUTTONS -->
+  <section>
+    <h2>Scenarios</h2>
+    <div class="btn-row">
+      <button class="btn" onclick="applyScenario('conservative')">Conservative</button>
+      <button class="btn active" onclick="applyScenario('base')">Base Case</button>
+      <button class="btn" onclick="applyScenario('optimistic')">Optimistic</button>
+      <button class="btn" onclick="applyScenario('base')" style="margin-left:auto; border-color:#c62828; color:#c62828;">Reset to Base Case</button>
+    </div>
+  </section>
+
+  <!-- SLIDERS -->
+  <section>
+    <h2>Adjust Variables</h2>
+    <div class="slider-grid">
+      <div class="slider-group">
+        <label>Product COGS <span id="v_cogs">$7.43</span></label>
+        <input type="range" id="s_cogs" min="3" max="15" step="0.01" value="7.43">
+      </div>
+      <div class="slider-group">
+        <label>Freight / Unit <span id="v_freight">$4.00</span></label>
+        <input type="range" id="s_freight" min="1" max="10" step="0.1" value="4">
+      </div>
+      <div class="slider-group">
+        <label>Import Duty Rate <span id="v_duty">18%</span></label>
+        <input type="range" id="s_duty" min="0" max="25" step="0.5" value="18">
+      </div>
+      <div class="slider-group">
+        <label>FBA Fulfillment Fee <span id="v_fba">$5.00</span></label>
+        <input type="range" id="s_fba" min="3" max="10" step="0.1" value="5">
+      </div>
+      <div class="slider-group">
+        <label>Amazon Referral Fee <span id="v_referral">15%</span></label>
+        <input type="range" id="s_referral" min="8" max="20" step="0.5" value="15">
+      </div>
+      <div class="slider-group">
+        <label>PPC Ad Cost / Unit <span id="v_ppc">$3.50</span></label>
+        <input type="range" id="s_ppc" min="0" max="8" step="0.1" value="3.5">
+      </div>
+      <div class="slider-group">
+        <label>Sell Price <span id="v_price">$39.99</span></label>
+        <input type="range" id="s_price" min="24.99" max="69.99" step="0.5" value="39.99">
+      </div>
+      <div class="slider-group">
+        <label>Units Sold / Month <span id="v_units">100</span></label>
+        <input type="range" id="s_units" min="10" max="500" step="1" value="100">
+      </div>
+    </div>
+  </section>
+
+  <!-- LIVE DASHBOARD -->
+  <section>
+    <h2>Live Dashboard</h2>
+    <div class="dashboard-grid" id="dashboard"></div>
+    <h2 style="margin-top:24px;">Cost Breakdown Per Unit</h2>
+    <div class="breakdown-list" id="breakdownList"></div>
+  </section>
+
+  <!-- COST CHART -->
+  <section>
+    <h2>Cost Breakdown Chart</h2>
+    <div class="chart-wrap">
+      <canvas id="donutChart"></canvas>
+    </div>
+  </section>
+
+  <!-- SENSITIVITY TABLE -->
+  <section>
+    <h2>Sensitivity Table &mdash; Monthly Net Profit</h2>
+    <p style="font-size:.8rem;color:#888;margin-bottom:14px;">Rows = Sell Price &bull; Columns = Units Sold</p>
+    <div class="table-scroll">
+      <table id="sensTable"></table>
+    </div>
+  </section>
+
+  <!-- MONTHLY PROJECTION -->
+  <section>
+    <h2>6-Month Projection</h2>
+    <div class="growth-slider slider-group">
+      <label>Monthly Unit Growth Rate <span id="v_growth">20%</span></label>
+      <input type="range" id="s_growth" min="0" max="50" step="1" value="20">
+    </div>
+    <div class="table-scroll">
+      <table id="projTable"></table>
+    </div>
+  </section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = (n, d=2) => n.toLocaleString('en-CA', {minimumFractionDigits:d, maximumFractionDigits:d});
+const fmtC = n => '$' + fmt(n);
+const fmtP = n => fmt(n,1) + '%';
+
+const sliders = ['cogs','freight','duty','fba','referral','ppc','price','units'];
+const SUBSCRIPTION = 29.99;
+
+const scenarios = {
+  conservative: {cogs:7.43,freight:4,duty:18,fba:5,referral:15,ppc:3.5,price:34.99,units:50},
+  base:         {cogs:7.43,freight:4,duty:18,fba:5,referral:15,ppc:3.5,price:39.99,units:100},
+  optimistic:   {cogs:5.00,freight:4,duty:18,fba:5,referral:15,ppc:3.5,price:44.99,units:200}
+};
+
+let donutChart;
+
+function getVals() {
+  return {
+    cogs: +$('s_cogs').value,
+    freight: +$('s_freight').value,
+    duty: +$('s_duty').value / 100,
+    fba: +$('s_fba').value,
+    referral: +$('s_referral').value / 100,
+    ppc: +$('s_ppc').value,
+    price: +$('s_price').value,
+    units: +$('s_units').value,
+    growth: +$('s_growth').value / 100
+  };
+}
+
+function calcUnit(v, units) {
+  const dutyAmt = v.cogs * v.duty;
+  const gstAmt = (v.cogs + dutyAmt) * 0.05;
+  const referralAmt = v.price * v.referral;
+  const subPerUnit = units > 0 ? SUBSCRIPTION / units : 0;
+  const totalCost = v.cogs + v.freight + dutyAmt + gstAmt + v.fba + referralAmt + v.ppc + subPerUnit;
+  const profit = v.price - totalCost;
+  const margin = v.price > 0 ? (profit / v.price) * 100 : 0;
+  return { dutyAmt, gstAmt, referralAmt, subPerUnit, totalCost, profit, margin };
+}
+
+function update() {
+  const v = getVals();
+  // Update slider labels
+  $('v_cogs').textContent = fmtC(v.cogs);
+  $('v_freight').textContent = fmtC(v.freight);
+  $('v_duty').textContent = fmtP(v.duty*100);
+  $('v_fba').textContent = fmtC(v.fba);
+  $('v_referral').textContent = fmtP(v.referral*100);
+  $('v_ppc').textContent = fmtC(v.ppc);
+  $('v_price').textContent = fmtC(v.price);
+  $('v_units').textContent = v.units;
+  $('v_growth').textContent = fmtP(v.growth*100);
+
+  const u = calcUnit(v, v.units);
+  const monthlyRev = v.price * v.units;
+  const monthlyCost = u.totalCost * v.units;
+  const monthlyProfit = u.profit * v.units;
+  const beUnits = u.profit > 0 ? Math.ceil(SUBSCRIPTION / (u.profit + (SUBSCRIPTION / v.units))) : Infinity;
+  const fixedPerUnit = v.cogs + v.freight + u.dutyAmt + u.gstAmt + v.fba + v.ppc;
+  const bePrice = v.units > 0 && (1 - v.referral) > 0 ? (fixedPerUnit + SUBSCRIPTION / v.units) / (1 - v.referral) : Infinity;
+
+  // Banner
+  const banner = $('profitBanner');
+  banner.querySelector('.big').textContent = fmtC(monthlyProfit);
+  banner.className = 'profit-banner ' + (monthlyProfit >= 0 ? 'positive' : 'negative');
+
+  // Dashboard
+  $('dashboard').innerHTML = [
+    ['Revenue / Unit', fmtC(v.price)],
+    ['Total Cost / Unit', fmtC(u.totalCost)],
+    ['Gross Profit / Unit', fmtC(u.profit), u.profit >= 0 ? '#2e7d32':'#c62828'],
+    ['Gross Margin', fmtP(u.margin), u.margin >= 20 ? '#2e7d32' : u.margin >= 0 ? '#f57f17' : '#c62828'],
+    ['Monthly Revenue', fmtC(monthlyRev)],
+    ['Monthly Costs', fmtC(monthlyCost)],
+    ['Monthly Net Profit', fmtC(monthlyProfit), monthlyProfit >= 0 ? '#2e7d32':'#c62828'],
+    ['Break-even Units', beUnits === Infinity ? 'N/A' : beUnits + ' units'],
+    ['Break-even Price', bePrice === Infinity ? 'N/A' : fmtC(bePrice)]
+  ].map(([l,val,c]) => `<div class="metric-card"><div class="label">${l}</div><div class="value" ${c?`style="color:${c}"`:''} >${val}</div></div>`).join('');
+
+  // Breakdown
+  const items = [
+    ['Product COGS', v.cogs],
+    ['Freight', v.freight],
+    ['Import Duty ('+fmtP(v.duty*100)+')', u.dutyAmt],
+    ['GST on Import (5%)', u.gstAmt],
+    ['FBA Fulfillment', v.fba],
+    ['Referral Fee ('+fmtP(v.referral*100)+')', u.referralAmt],
+    ['PPC Advertising', v.ppc],
+    ['Subscription / Unit', u.subPerUnit],
+    ['<strong>Total Cost</strong>', u.totalCost],
+    ['<strong>Profit</strong>', u.profit]
+  ];
+  $('breakdownList').innerHTML = items.map(([n,val]) =>
+    `<div class="breakdown-item"><span class="name">${n}</span><span class="val">${fmtC(val)}</span></div>`).join('');
+
+  // Donut chart
+  const chartData = [v.cogs, v.freight, u.dutyAmt, u.gstAmt, v.fba, u.referralAmt, v.ppc, u.subPerUnit, Math.max(0, u.profit)];
+  const chartLabels = ['COGS','Freight','Duty','GST','FBA Fee','Referral','PPC','Subscription','Profit'];
+  const chartColors = ['#5c6bc0','#26a69a','#ef5350','#ffa726','#ab47bc','#42a5f5','#ec407a','#78909c','#66bb6a'];
+  if (u.profit < 0) { chartData[8] = 0; }
+
+  if (!donutChart) {
+    donutChart = new Chart($('donutChart'), {
+      type: 'doughnut',
+      data: { labels: chartLabels, datasets: [{ data: chartData, backgroundColor: chartColors, borderWidth: 1, borderColor: '#fff' }] },
+      options: {
+        responsive: true,
+        cutout: '55%',
+        plugins: {
+          legend: { position: 'bottom', labels: { font: { family: 'Inter', size: 11 }, padding: 12 } },
+          tooltip: {
+            callbacks: {
+              label: ctx => {
+                const total = ctx.dataset.data.reduce((a,b)=>a+b,0);
+                const pct = total > 0 ? (ctx.parsed / total * 100).toFixed(1) : 0;
+                return `${ctx.label}: ${fmtC(ctx.parsed)} (${pct}%)`;
+              }
+            }
+          }
+        }
+      }
+    });
+  } else {
+    donutChart.data.datasets[0].data = chartData;
+    donutChart.update();
+  }
+
+  // Sensitivity table
+  const sensRows = [29.99, 34.99, 39.99, 44.99, 49.99];
+  const sensCols = [50, 100, 150, 200, 300];
+  let html = '<thead><tr><th>Price \\ Units</th>' + sensCols.map(c=>`<th>${c}</th>`).join('') + '</tr></thead><tbody>';
+  sensRows.forEach(p => {
+    html += `<tr><td style="font-weight:600">${fmtC(p)}</td>`;
+    sensCols.forEach(un => {
+      const sv = {...v, price: p, units: un};
+      const su = calcUnit(sv, un);
+      const np = su.profit * un;
+      const mg = p > 0 ? (su.profit / p) * 100 : 0;
+      const cls = np < 0 ? 'cell-red' : mg < 20 ? 'cell-yellow' : 'cell-green';
+      html += `<td class="${cls}">${fmtC(np)}</td>`;
+    });
+    html += '</tr>';
+  });
+  html += '</tbody>';
+  $('sensTable').innerHTML = html;
+
+  // 6-month projection
+  let phtml = '<thead><tr><th>Month</th><th>Units</th><th>Revenue</th><th>Total Costs</th><th>Net Profit</th><th>Cumulative Profit</th></tr></thead><tbody>';
+  let cumProfit = 0;
+  let mUnits = v.units;
+  for (let m = 1; m <= 6; m++) {
+    const mu = calcUnit(v, mUnits);
+    const mRev = v.price * mUnits;
+    const mCost = mu.totalCost * mUnits;
+    const mProf = mu.profit * mUnits;
+    cumProfit += mProf;
+    const cls = mProf < 0 ? 'cell-red' : 'cell-green';
+    phtml += `<tr><td>${m}</td><td>${Math.round(mUnits)}</td><td>${fmtC(mRev)}</td><td>${fmtC(mCost)}</td><td class="${cls}">${fmtC(mProf)}</td><td class="${cumProfit<0?'cell-red':'cell-green'}">${fmtC(cumProfit)}</td></tr>`;
+    mUnits = mUnits * (1 + v.growth);
+  }
+  phtml += '</tbody>';
+  $('projTable').innerHTML = phtml;
+}
+
+function applyScenario(name) {
+  const s = scenarios[name];
+  $('s_cogs').value = s.cogs;
+  $('s_freight').value = s.freight;
+  $('s_duty').value = s.duty;
+  $('s_fba').value = s.fba;
+  $('s_referral').value = s.referral;
+  $('s_ppc').value = s.ppc;
+  $('s_price').value = s.price;
+  $('s_units').value = s.units;
+  document.querySelectorAll('.btn-row .btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.btn-row .btn').forEach(b => { if (b.textContent.toLowerCase().includes(name)) b.classList.add('active'); });
+  update();
+}
+
+// Attach listeners
+[...sliders, 'growth'].forEach(id => {
+  $('s_'+id).addEventListener('input', update);
+});
+
+update();
+</script>
+</body>
+</html>
